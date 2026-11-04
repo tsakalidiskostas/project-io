@@ -81,7 +81,14 @@ function unclaimedCard(a, u, index, rerender) {
     };
     return h('article', { class: `card unclaimed-card${u.expected ? ' expected' : ''}` },
         h('h3', null, u.title),
-        h('code', { class: 'chip', style: 'align-self: flex-start' }, `${u.path} L${u.line}`),
+        h('a', {
+            class: 'chip',
+            style: 'align-self: flex-start',
+            href: `https://github.com/${a.pr.owner}/${a.pr.repo}/blob/${a.pr.headRefOid}/${u.path}#L${u.line}`,
+            target: '_blank',
+            rel: 'noopener',
+            title: 'Open this line on GitHub',
+        }, `${u.path} L${u.line}`),
         h('p', null, u.why),
         h('div', { class: 'actions' },
             u.expected
