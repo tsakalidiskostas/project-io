@@ -8,17 +8,18 @@ const SERVER_STATUS = {
     unknown: { label: 'Unknown', cls: 'v-neutral' },
 };
 
+// `n` holds the server's display names, e.g. n.opus === 'Opus 5.5'.
 const OPERATIONS = [
-    { key: 'intent', label: 'Extract claims', auto: 'Sonnet, low effort. Reads only the issue and the PR description.' },
-    { key: 'verify', label: 'Check claims against the code', auto: 'By PR size: Haiku for docs-only, Sonnet for small PRs, Opus for larger ones.' },
-    { key: 'flow', label: 'Draw the behavior flow', auto: 'Same as checking claims. Built the first time a run’s flow is opened.' },
-    { key: 'comments', label: 'Draft suggested comments', auto: 'Sonnet, low effort. Drafted the first time a run’s claims are opened; reads no code.' },
-    { key: 'selfEdit', label: 'Change Io', auto: 'Opus, high effort. A wrong edit to Io costs more than the tokens saved.' },
-    { key: 'rewrite', label: 'Rewrite a comment', auto: 'Haiku, low effort.' },
-    { key: 'work', label: 'Work sessions', auto: 'Opus, medium effort. Takes effect when a session next starts or resumes.' },
+    { key: 'intent', label: 'Extract claims', auto: n => `${n.sonnet}, low effort. Reads only the issue and the PR description.` },
+    { key: 'verify', label: 'Check claims against the code', auto: n => `By PR size: ${n.haiku} for docs-only, ${n.sonnet} for small PRs, ${n.opus} for larger ones.` },
+    { key: 'flow', label: 'Draw the behavior flow', auto: () => 'Same as checking claims. Built the first time a run’s flow is opened.' },
+    { key: 'comments', label: 'Draft suggested comments', auto: n => `${n.sonnet}, low effort. Drafted the first time a run’s claims are opened; reads no code.` },
+    { key: 'selfEdit', label: 'Change Io', auto: n => `${n.opus}, high effort. A wrong edit to Io costs more than the tokens saved.` },
+    { key: 'rewrite', label: 'Rewrite a comment', auto: n => `${n.haiku}, low effort.` },
+    { key: 'work', label: 'Work sessions', auto: n => `${n.opus}, medium effort. Takes effect when a session next starts or resumes.` },
 ];
-const MODELS = [['auto', 'Auto'], ['haiku', 'Haiku'], ['sonnet', 'Sonnet'], ['opus', 'Opus']];
-const EFFORTS = [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['xhigh', 'Extra high'], ['max', 'Max']];
+const modelOptions = n => [['auto', 'Auto model'], ['haiku', n.haiku], ['sonnet', n.sonnet], ['opus', n.opus]];
+const EFFORTS = [['auto', 'Auto effort'], ['low', 'Low effort'], ['medium', 'Medium effort'], ['high', 'High effort'], ['xhigh', 'Extra high effort'], ['max', 'Max effort']];
 
 function select(id, options, value, onchange) {
     const node = h('select', { id, class: 'select', onchange }, options.map(([v, text]) => h('option', { value: v }, text)));
@@ -29,9 +30,9 @@ function select(id, options, value, onchange) {
 async function modelsCard() {
     const status = h('p', { class: 'status-line', role: 'status' });
     const list = h('ul', { class: 'rows' }, h('li', { class: 'meta' }, 'Loading…'));
-    let models;
+    let models, names;
     try {
-        models = (await get('/api/settings/models')).models;
+        ({ models, names } = await get('/api/settings/models'));
     } catch (err) {
         statusLine(status, err.message, 'error');
         return h('section', { class: 'card', 'aria-label': 'Models' }, h('h2', { class: 'h2-orange' }, 'Models'), status);
@@ -49,9 +50,9 @@ async function modelsCard() {
         ...OPERATIONS.map(op =>
             h('li', null,
                 h('span', { class: 'row-name' }, op.label),
-                h('span', { class: 'row-target', style: 'font-family: var(--ir-font-body)' }, `Auto: ${op.auto}`),
+                h('span', { class: 'row-target', style: 'font-family: var(--ir-font-body)' }, `Auto: ${op.auto(names)}`),
                 h('label', { class: 'visually-hidden', for: `model-${op.key}` }, `Model for ${op.label}`),
-                select(`model-${op.key}`, MODELS, models[op.key].model, e => { models[op.key].model = e.target.value; save(); }),
+                select(`model-${op.key}`, modelOptions(names), models[op.key].model, e => { models[op.key].model = e.target.value; save(); }),
                 h('label', { class: 'visually-hidden', for: `effort-${op.key}` }, `Effort for ${op.label}`),
                 select(`effort-${op.key}`, EFFORTS, models[op.key].effort, e => { models[op.key].effort = e.target.value; save(); }),
             ),

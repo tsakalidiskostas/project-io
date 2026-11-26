@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { describeRun, modelDisplayName } from '../src/model-choice.ts';
+import { describeRun, modelDisplayName, modelNames } from '../src/model-choice.ts';
 
 test('turns model ids into short names', () => {
     assert.equal(modelDisplayName('claude-sonnet-5-5'), 'Sonnet 5.5');
@@ -16,6 +16,10 @@ test('describes the models a run used', () => {
         describeRun({ intent: { model: 'claude-sonnet-5-5', effort: 'low' }, verify: { model: 'claude-opus-5-5', effort: 'medium' } }),
         'extracted claims with Sonnet 5.5 low, claims vs code with Opus 5.5 medium',
     );
+});
+
+test('names each model choice with its version for Settings', () => {
+    assert.deepEqual(modelNames(), { haiku: 'Haiku 5.5', sonnet: 'Sonnet 5.5', opus: 'Opus 5.5' });
 });
 
 test('every model choice maps to an explicit current model id', async () => {

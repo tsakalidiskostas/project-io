@@ -11,7 +11,7 @@ import { authStatus, discoverProfiles, importServer, IO_CLAUDE_DIR, listIoServer
 import { runOrThrow } from './run.ts';
 import { selfEdit } from './self-edit/agent.ts';
 import { revertLastSelfEdit } from './self-edit/git.ts';
-import { describeRun, modelDisplayName, ModelSettings, REWRITE_MODEL, resolveChoice } from './model-choice.ts';
+import { describeRun, modelDisplayName, modelNames, ModelSettings, REWRITE_MODEL, resolveChoice } from './model-choice.ts';
 import { combineStats, describeStats } from './stats.ts';
 import { defaultStore } from './store.ts';
 import { planUsage } from './usage.ts';
@@ -143,7 +143,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         return json(res, { sha });
     }
 
-    if (route === 'GET /api/settings/models') return json(res, { models: defaultStore().modelSettings() });
+    if (route === 'GET /api/settings/models') return json(res, { models: defaultStore().modelSettings(), names: modelNames() });
 
     if (route === 'POST /api/settings/models') {
         const parsed = ModelSettings.safeParse((await readJson(req)).models);

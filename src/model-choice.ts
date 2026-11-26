@@ -72,6 +72,10 @@ export function modelDisplayName(id: string): string {
     return [family, m[2] && (m[3] ? `${m[2]}.${m[3]}` : m[2])].filter(Boolean).join(' ');
 }
 
+// What Settings shows for each choice, e.g. { opus: 'Opus 5.5' }, so the UI never hardcodes a version.
+export const modelNames = () =>
+    Object.fromEntries(Object.entries(MODEL_IDS).map(([k, id]) => [k, modelDisplayName(id)])) as Record<keyof typeof MODEL_IDS, string>;
+
 export function describeRun(info: { intent: { model: string; effort: string }; verify: { model: string; effort: string } }): string {
     const part = (p: { model: string; effort: string }) => `${modelDisplayName(p.model)} ${p.effort}`;
     return `extracted claims with ${part(info.intent)}, claims vs code with ${part(info.verify)}`;
