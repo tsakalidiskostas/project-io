@@ -40,6 +40,24 @@ compaction, fresh-session handoffs and one session per batch finding.
   150k. A handoff is warm if the last call was under 55 minutes ago.
 - **UI copy:** the product is called **Io**. No `ds/rikstoto/…` links.
 
+## Progress and decisions (2026-12-17)
+
+Work happens on branch `feat/model-effort`, in the worktree `../project-io-model-effort`. To resume, re-run the
+subagent-driven-development skill on this plan. Its ledger in `.superpowers/sdd/2026-12-17-model-effort/`
+(gitignored, kept on disk) lists the finished tasks.
+
+- **Task 0 (done):** all four checks passed. (a) An effort change keeps the cache. (b) An SDK-defined subagent runs
+  on its own model. (c) The ask rule prompts for `git push` in auto mode. (d) `/compact` works through streaming
+  input. None of the fallback branches apply.
+- **Task 1 (done, commit 2399ca9):**
+  - Ran on 5 stored PRs with 24k–153k characters of meaningful diff.
+  - Of the claims that could be paired, Sonnet high agreed with Opus medium on all but one. On a 42k-character PR,
+    Opus said partial where Sonnet said delivered; Sonnet also agreed on the largest PR.
+  - Pairing was by exact title, and only about 40% of claims paired, so the evidence is thin.
+  - Ruling: `SONNET_MAX_CHARS = 40_000`, just below the one disagreement. It errs towards Opus, so if it is wrong
+    it costs usage, not trust. It can be raised once more runs pair claims properly.
+- **Added at the user's request:** Task 11, "Send now" in work sessions.
+
 ---
 
 ### Task 0: Check the SDK behaviours the design relies on (throwaway)
@@ -270,7 +288,7 @@ In `src/model-choice.ts`, replace `chooseExplainModel` and its comment:
 ```ts
 // Sonnet at high effort matched Opus on the stored PRs up to this size (see the 2026-12-17 spec);
 // past it, cross-file reasoning earns Opus. File count is no longer a signal.
-export const SONNET_MAX_CHARS = 100_000; // value from Task 1 Step 4
+export const SONNET_MAX_CHARS = 40_000;
 
 export function chooseExplainModel({ diffChars, files }: { diffChars: number; files: string[] }): ModelChoice {
     if (files.length > 0 && files.every(f => DOCS.test(f)) && diffChars <= 50_000) {
@@ -1428,6 +1446,63 @@ git commit -m "feat(chat): show and change the self-edit model and effort in the
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ```
+
+---
+
+### Task 11: "Send now" in work sessions
+
+The user's messages typed while Claude is working wait until the turn ends, so urgent ones are not seen in time.
+
+**Files:**
+- Modify: `src/work/session.ts` (`inputQueue`, `sendMessage`), `src/server.ts` (`/message` route), `public/js/work.js` (composer)
+- Test: `test/work.test.ts`
+
+**Interfaces:**
+- Produces: `sendMessage(id, text, { now = false } = {})`. `POST /api/work/:id/message` accepts `{ text, now?: boolean }`.
+
+- [ ] **Step 1: Find out what the priorities do (throwaway).** Use Task 0's probe pattern, without the `/compact`
+  and push steps:
+  1. Start a turn that runs for a while, e.g. "Run `sleep 20` with Bash, then reply DONE".
+  2. Two seconds in, push `{ type: 'user', message: { role: 'user', content: 'Also say PINEAPPLE.' }, parent_tool_use_id: null, priority: 'now' }`.
+  3. Record whether PINEAPPLE appears before the first turn's result, and whether that turn was interrupted.
+  4. Repeat with `'next'`.
+  5. Delete the probe.
+- [ ] **Step 2: Write the failing test.** `inputQueue().push(text, priority)` yields an `SDKUserMessage` that carries
+  `priority` only when one is given:
+
+```ts
+test('a message sent now carries its priority', async () => {
+    const q = inputQueue();
+    q.push('plain');
+    q.push('urgent', 'now');
+    q.close();
+    const out: SDKUserMessage[] = [];
+    for await (const m of q) out.push(m);
+    assert.equal(out[0].priority, undefined);
+    assert.equal(out[1].priority, 'now');
+});
+```
+
+  Export `inputQueue` from `src/work/session.ts` for this test, and import `type SDKUserMessage` from the SDK.
+- [ ] **Step 3: Implement.**
+  - `push(text: string, priority?: 'now' | 'next')` spreads `...(priority ? { priority } : {})` into the message.
+  - `sendMessage(id, text, { now = false } = {})` pushes with the priority Step 1 showed to reach Claude mid-turn
+    (`'now'` if it works, otherwise `'next'`). It is used only when the session is busy.
+  - If neither priority reaches Claude before the turn ends, `sendMessage` with `now` calls `interrupt(id)`, then
+    pushes normally.
+  - The emitted `user` event gains `now: true`.
+  - In `src/server.ts`, the `/message` route passes `{ now: body.now === true }`.
+- [ ] **Step 4: Update the composer.**
+  - **Ctrl+Enter** (and **Cmd+Enter**) sends now.
+  - While the session is busy, a **"Send now"** button (`btn btn-secondary accent-pink`) appears beside the send
+    button.
+  - Plain Enter keeps today's behaviour.
+  - A user bubble sent now gets a small "sent now" label.
+  - The placeholder becomes: "Ask Claude to change something. Enter sends, Ctrl+Enter sends now while Claude is
+    working, Shift+Enter for a new line, Shift+Tab changes the mode."
+- [ ] **Step 5:** Run `npm run check`, then try it in the app: send a message during a long turn with Ctrl+Enter and
+  see Claude respond to it before the turn ends.
+- [ ] **Step 6: Commit** `feat(work): send a message now while Claude is working`, with the Co-Authored-By trailer.
 
 ---
 
