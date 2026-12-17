@@ -7,7 +7,7 @@ import { isReadOnlyToolName, runAgent, type LoopEvent } from './agent-loop.ts';
 import { addedLinesByFile, buildExcerpt, cleanFlow, CommentsOutput, FlowOutput, IntentOutput, toOutputSchema, issueKeyFromLinearUrl, VerifyOutput, type Analysis } from './analysis.ts';
 import { fetchPullRequest, findPrsForIssue, parsePrRef, readRepoFile, searchRepoCode, type PrRef, type PullRequest } from './github.ts';
 import { extractIssueKey } from './linear.ts';
-import { chooseExplainModel, COMMENTS_MODEL, INTENT_MODEL, resolveChoice } from './model-choice.ts';
+import { chooseExplainModel, COMMENTS_MODEL, INTENT_MODEL, resolveChoice, type ModelChoice } from './model-choice.ts';
 import { analysisId, defaultStore } from './store.ts';
 import { planUsage } from './usage.ts';
 import { intentDisallowedTools } from './mcp-trim.ts';
@@ -143,7 +143,12 @@ export async function resolvePrInput(input: string): Promise<PrRef> {
     return parsePrRef(prs[0].url);
 }
 
-export async function analyzePullRequest(input: string, onEvent: (e: AnalyzeEvent) => void, signal?: AbortSignal): Promise<Analysis> {
+export async function analyzePullRequest(
+    input: string,
+    onEvent: (e: AnalyzeEvent) => void,
+    signal?: AbortSignal,
+    { verifyChoice, save = true }: { verifyChoice?: ModelChoice; save?: boolean } = {},
+): Promise<Analysis> {
     onEvent({ type: 'phase', phase: 'fetch', label: 'Reading the pull request' });
     const sessionPercent = async () => {
         const usage = await planUsage({ fresh: true });
@@ -203,7 +208,7 @@ export async function analyzePullRequest(input: string, onEvent: (e: AnalyzeEven
     const { text: diff, omittedFiles } = budgetDiff(meaningful, DIFF_BUDGET_CHARS);
     // Size the model on the diff that matters: a regenerated lockfile should not buy a bigger model.
     const realFiles = pr.files.filter(f => !isNoisePath(f.path));
-    const choice = resolveChoice(chooseExplainModel({ diffChars: meaningful.length, files: realFiles.map(f => f.path) }), models.verify);
+    const choice = verifyChoice ?? resolveChoice(chooseExplainModel({ diffChars: meaningful.length, files: realFiles.map(f => f.path) }), models.verify);
 
     const files = new Map<string, Promise<string>>();
     const fileAtHead = (p: string) => {
@@ -315,7 +320,7 @@ ${diff}
         unclaimed: verify.unclaimed.map(u => ({ ...u, expected: false })),
         status: 'review',
     };
-    defaultStore().save(analysis);
+    if (save) defaultStore().save(analysis);
     return analysis;
 }
 
