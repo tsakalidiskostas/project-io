@@ -158,7 +158,7 @@ cache expired, so your next message re-reads all of it"), and dismissing it hide
 ### Handoff
 
 - **Warm** (the last call was under 55 minutes ago): Io asks the session for a handoff of at most 200 words (goal,
-  what is done, what is open, key files) and starts the new session with it as context in the first message.
+  what is done, what is open, key files). The new session carries it in its instructions, so no call runs until the user writes.
 - **Cold:** Io builds the handoff itself, at no model cost, from:
   - the record's title and PR
   - `git log` since the session started
